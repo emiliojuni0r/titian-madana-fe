@@ -28,7 +28,7 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination"
 
-import { Download, Search, X } from "lucide-react";
+import { Download, Flag, Search, X } from "lucide-react";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { formatRupiah } from "@/lib/rupiah";
@@ -230,6 +230,26 @@ export default function Tender() {
                                     <NativeSelectOption value={currentYear - 3}>{currentYear - 3}</NativeSelectOption>
                                     <NativeSelectOption value={currentYear - 4}>{currentYear - 4}</NativeSelectOption>
                                     <NativeSelectOption value={currentYear - 5}>{currentYear - 5}</NativeSelectOption>
+                                </NativeSelect>
+                            </Field>
+                            <Field>
+                                <NativeSelect
+                                    // value={jenis_paket}
+                                    // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                >
+                                    <NativeSelectOption value="">Wilayah</NativeSelectOption>
+                                    <NativeSelectOption value="tender">Jawa Tengah</NativeSelectOption>
+                                    <NativeSelectOption value="nontender">Jawa Barat</NativeSelectOption>
+                                </NativeSelect>
+                            </Field>
+                            <Field>
+                                <NativeSelect
+                                    // value={jenis_paket}
+                                    // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                >
+                                    <NativeSelectOption value="">Instansi</NativeSelectOption>
+                                    <NativeSelectOption value="tender">opsi 1</NativeSelectOption>
+                                    <NativeSelectOption value="nontender">opsi2</NativeSelectOption>
                                 </NativeSelect>
                             </Field>
                         </div>
@@ -506,8 +526,16 @@ export default function Tender() {
                                                         <TableCell className="font-medium text-gray-700">Lokasi</TableCell>
                                                         <TableCell className="text-left whitespace-normal break-all">{selectedTender?.lokasi || '-'}</TableCell>
                                                     </TableRow>
+                                                    <TableRow>
+                                                        <TableCell className="font-medium text-gray-700">Link</TableCell>
+                                                        <TableCell className="text-left whitespace-normal break-all"><a href={`${selectedTender?.url}`} target="_self" className="text-blue-500">{selectedTender?.url || '-'}</a></TableCell>
+                                                    </TableRow>
                                                 </TableBody>
                                             </Table>
+
+                                            <Button variant="outline" size="icon" className={'w-full bg-blue-500 text-white flex gap-x-2 px-2 py-1 text-xs md:text-sm mt-[10%] mx-auto md:ml-0'}>
+                                                <Flag /> Masukan ke monitoring
+                                            </Button>
                                         </div>
 
 
