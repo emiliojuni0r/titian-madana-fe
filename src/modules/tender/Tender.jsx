@@ -66,6 +66,10 @@ export default function Tender() {
     const [selectedTender, setSelectedTender] = useState(null);
     const [selectedTenderId, setSelectedTenderId] = useState(null);
 
+
+    // state portofolio perusahaan
+    const [isPortofolioOPened, setIsPortofolioOpened] = useState(false);
+
     // 3. Fungsi Fetch API
     useEffect(() => {
         const fetchTenders = async () => {
@@ -234,8 +238,8 @@ export default function Tender() {
                             </Field>
                             <Field>
                                 <NativeSelect
-                                    // value={jenis_paket}
-                                    // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                // value={jenis_paket}
+                                // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
                                 >
                                     <NativeSelectOption value="">Wilayah</NativeSelectOption>
                                     <NativeSelectOption value="tender">Jawa Tengah</NativeSelectOption>
@@ -244,8 +248,8 @@ export default function Tender() {
                             </Field>
                             <Field>
                                 <NativeSelect
-                                    // value={jenis_paket}
-                                    // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                // value={jenis_paket}
+                                // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
                                 >
                                     <NativeSelectOption value="">Instansi</NativeSelectOption>
                                     <NativeSelectOption value="tender">opsi 1</NativeSelectOption>
@@ -572,7 +576,8 @@ export default function Tender() {
                                             selectedTender.pemenang.map((item) => (
                                                 <div
                                                     key={item.id}
-                                                    className="outline rounded-md mt-2 px-4 py-4"
+                                                    className="outline rounded-md mt-2 px-4 py-4 hover:shadow-md"
+                                                    onClick={() => { setIsPortofolioOpened(true) }}
                                                 >
                                                     <p className="text-lg font-medium">
                                                         {item.nama_penyedia}
@@ -673,6 +678,34 @@ export default function Tender() {
             </>
             }
             {/* end of details (right sidebar) */}
+
+            {/* start of portofolio perusahaan */}
+            <div className={`fixed inset-0 z-[9999999] flex justify-end bg-black/10 backdrop-blur-xs transition-opacity duration-300 ${isPortofolioOPened ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+                <div>
+
+                </div>
+                <div className="bg-white rounded-lg w-10/12 h-10/12 md:w-1/2 md:h-3/4 px-3.5 py-4 mx-auto my-auto shadow-sm overflow-y-auto overflow-clip">
+                    {/* untuk keluar dari modal nya */}
+                    <X className="cursor-pointer hover:bg-gray-50 ml-auto" onClick={() => setIsPortofolioOpened(false)} />
+                    {/* nama perusahaan nya */}
+                    <h4 className="text-lg">Nama Perusahaan</h4>
+                    <div className="border-t-2 my-2 w-full" />
+                    {/* isi detail portofolio perusahaan */}
+                    <p>
+                        Lorem ipsum dolor sit amet consectetur adipisicing elit. Facere magni pariatur inventore. At atque nesciunt officiis repellat. Impedit unde aspernatur asperiores deleniti numquam fugiat saepe culpa odio, id, laudantium adipisci.
+                        Quae quam voluptatibus eaque veniam ab expedita odit, ex praesentium fugiat sed quia, blanditiis tempora iste error totam a debitis facere molestias. Rem numquam odit laborum fugit placeat, sapiente optio.
+                        Ipsam accusantium adipisci amet, dolorum doloremque culpa est odit accusamus, unde consequatur repellendus fuga? Ullam facere quae ratione fugit. Vel vero facere rem aliquam porro excepturi expedita quisquam cumque accusantium?
+                        Inventore asperiores eum doloribus placeat cupiditate excepturi molestias vero quo optio autem est voluptas in ab, quibusdam repellendus sequi. Cum quaerat numquam vero iusto maxime! Eos illo recusandae modi porro?
+                        Fugit tenetur sed, sint veritatis aspernatur sapiente et omnis maiores illo quidem officia, repellendus praesentium maxime aut ducimus ex quisquam. Voluptatibus id saepe delectus ratione quam! Placeat nesciunt quam asperiores!
+                        Ipsam, nam? Tempora ipsum aut minus nam hic repellendus debitis iure reiciendis dignissimos aperiam, deserunt eum, autem animi voluptas numquam, consequatur aspernatur voluptatum commodi ullam. Dolore suscipit cumque accusamus veritatis!
+                        Ex quas ad rem consectetur placeat architecto obcaecati saepe animi, unde totam a ea deserunt amet. Voluptatum iure itaque mollitia ullam tempora alias illum. Asperiores consequatur tempora tenetur blanditiis deleniti?
+                        Quas nihil dolores dolorem dignissimos id rem pariatur quidem minima dicta, repellat est deserunt aspernatur sit natus, libero impedit? Esse quas eveniet sequi a ipsa et fugit sed quidem at!
+                        Soluta rem repudiandae similique numquam veniam corporis laboriosam modi quod et repellat, necessitatibus exercitationem deserunt voluptatem. Facere ut similique delectus! Fugiat, explicabo eos. Accusamus tenetur maxime distinctio repudiandae veritatis aperiam?
+                        Ratione iusto ullam illum, amet voluptate blanditiis maxime delectus ab neque eaque expedita, inventore sapiente facere! Magni temporibus earum mollitia alias, beatae autem, ullam ratione neque cumque ipsum, unde veritatis.
+                    </p>
+                </div>
+            </div>
+            {/* end of portofolio perusahaan */}
 
         </>
     )
