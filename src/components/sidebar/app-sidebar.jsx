@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+    Activity,
     Archive,
     BookOpen,
     Bot,
@@ -15,6 +16,7 @@ import {
     Send,
     Settings2,
     SquareTerminal,
+    UserPlus,
 } from "lucide-react"
 
 
@@ -33,6 +35,9 @@ import { NavMain } from "./nav-main"
 // import { NavProjects } from "./nav-projects"
 // import { NavSecondary } from "./nav-secondary"
 import { NavUser } from "./nav-user"
+import { NavLink } from "react-router"
+import { useAuthStore } from "@/stores/auth"
+
 
 const data = {
     user: {
@@ -41,25 +46,30 @@ const data = {
         avatar: "/avatars/shadcn.jpg",
     },
 
-}
 
+}
 export function AppSidebar({ ...props }) {
+    // Ambil data user dari store
+    const user = useAuthStore((state) => state.user);
+    
+    // Cek apakah user adalah superadmin
+    const isSuperAdmin = user?.role === "superadmin";
     return (
         <Sidebar
-            className="h-full!"
+            className="h-full! z-50"
             {...props}
         >
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="xl" asChild>
-                            <a href="#">
+                            <a href="#" className="flex flex-row gap-x-2">
                                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                                     <Command className="size-4" />
                                 </div>
                                 <div className="grid flex-1 text-left text-sm leading-tight">
-                                    <span className="truncate font-medium">Acme Inc</span>
-                                    <span className="truncate text-xs">Enterprise</span>
+                                    <span className="truncate font-medium">Title</span>
+                                    <span className="truncate text-xs">subtitle</span>
                                 </div>
                             </a>
                         </SidebarMenuButton>
@@ -72,10 +82,19 @@ export function AppSidebar({ ...props }) {
                 <SidebarGroup className={'gap-y-2'}>
                     {/* Dashboard */}
                     <SidebarMenu>
-                        <SidebarMenuItem className={'border-l-4 rounded-l-md'}>
-                            <SidebarMenuButton render={<a href={'/dashboard'} />}>
+                        <SidebarMenuItem className={``}>
+                            <SidebarMenuButton
+                                render={({ className, ...props }) => (
+                                    <NavLink
+                                        {...props}
+                                        to="/"
+                                        className={({ isActive }) =>
+                                            `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                        }
+                                    />
+                                )}
+                            >
                                 <LayoutDashboard />
-                                {/* <project.icon /> */}
                                 <span>Dashboard</span>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
@@ -84,7 +103,17 @@ export function AppSidebar({ ...props }) {
                     {/* Tender */}
                     <SidebarMenu>
                         <SidebarMenuItem className={''}>
-                            <SidebarMenuButton render={<a href={'/dashboard'} />}>
+                            <SidebarMenuButton
+                                render={({ className, ...props }) => (
+                                    <NavLink
+                                        {...props}
+                                        to="/tender"
+                                        className={({ isActive }) =>
+                                            `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                        }
+                                    />
+                                )}
+                            >
                                 <List />
                                 {/* <project.icon /> */}
                                 <span>Tender</span>
@@ -95,7 +124,17 @@ export function AppSidebar({ ...props }) {
                     {/* Arsip */}
                     <SidebarMenu>
                         <SidebarMenuItem className={''}>
-                            <SidebarMenuButton render={<a href={'/dashboard'} />}>
+                            <SidebarMenuButton
+                                render={({ className, ...props }) => (
+                                    <NavLink
+                                        {...props}
+                                        to="/arsip"
+                                        className={({ isActive }) =>
+                                            `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                        }
+                                    />
+                                )}
+                            >
                                 <Archive />
                                 {/* <project.icon /> */}
                                 <span>Arsip</span>
@@ -103,22 +142,40 @@ export function AppSidebar({ ...props }) {
                         </SidebarMenuItem>
                     </SidebarMenu>
 
-                    {/* Scraping */}
+                    {/* Monitoring */}
                     <SidebarMenu>
                         <SidebarMenuItem className={''}>
-                            <SidebarMenuButton render={<a href={'/dashboard'} />}>
-                                <Search />
-                                {/* <project.icon /> */}
-                                <span>Scraping</span>
+                            <SidebarMenuButton
+                                render={({ className, ...props }) => (
+                                    <NavLink
+                                        {...props}
+                                        to="/monitoring"
+                                        className={({ isActive }) =>
+                                            `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                        }
+                                    />
+                                )}
+                            >
+                                <Activity />
+                                <span>Monitoring</span>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
                     </SidebarMenu>
 
-
                     {/* Analitik */}
                     <SidebarMenu>
                         <SidebarMenuItem className={''}>
-                            <SidebarMenuButton render={<a href={'/dashboard'} />}>
+                            <SidebarMenuButton
+                                render={({ className, ...props }) => (
+                                    <NavLink
+                                        {...props}
+                                        to="/analitik"
+                                        className={({ isActive }) =>
+                                            `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                        }
+                                    />
+                                )}
+                            >
                                 <ChartSpline />
                                 {/* <project.icon /> */}
                                 <span>Analitik</span>
@@ -137,11 +194,56 @@ export function AppSidebar({ ...props }) {
                         </SidebarMenuItem>
                     </SidebarMenu>
 
+                    {/* --- PRIVATE MENUS KHUSUS SUPERADMIN --- */}
+                    {isSuperAdmin && (
+                        <>
+                            {/* Scraping */}
+                            <SidebarMenu>
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton 
+                                        render={({ className, ...props }) => (
+                                            <NavLink
+                                                {...props}
+                                                to="/scraping" // Pastikan route ini ada di router.jsx kamu nanti
+                                                className={({ isActive }) =>
+                                                    `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                                }
+                                            />
+                                        )}
+                                    >
+                                        <Search />
+                                        <span>Scraping</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            </SidebarMenu>
+
+                            {/* Create Account */}
+                            <SidebarMenu>
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton 
+                                        render={({ className, ...props }) => (
+                                            <NavLink
+                                                {...props}
+                                                to="/manageAccount" // Mengarah ke rute register yang sudah ada
+                                                className={({ isActive }) =>
+                                                    `${className} ${isActive ? "border-l-4 rounded-l-md bg-sidebar-accent text-sidebar-accent-foreground" : ""}`
+                                                }
+                                            />
+                                        )}
+                                    >
+                                        <UserPlus />
+                                        <span>Create Account</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            </SidebarMenu>
+                        </>
+                    )}
+
 
                 </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-                <NavUser user={data.user} />
+                <NavUser user={user} />
             </SidebarFooter>
         </Sidebar>
     )
