@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/sidebar/site-header";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
     Table,
     TableBody,
@@ -11,11 +12,14 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { RefreshCw, Play, AlertCircle, CheckCircle2 } from "lucide-react";
-import scrapeService from "./scrapeService"; // Sesuaikan path
+import { RefreshCw, Play, AlertCircle, CheckCircle2, Settings, Clock, Save } from "lucide-react";
+import scrapeService from "./scrapeService";
 
 export default function Scrape() {
-    // State untuk form parameter
+    // Tab navigasi di kolom kiri: 'manual' atau 'settings'
+    const [activeTab, setActiveTab] = useState("manual");
+
+    // 1. State untuk Scraping Manual
     const [formData, setFormData] = useState({
         tahun: new Date().getFullYear(),
         tender: true,
@@ -23,23 +27,46 @@ export default function Scrape() {
         detail: false,
         limit: 10
     });
-
-    // State untuk UI & Data
-    const [history, setHistory] = useState([]);
-    const [loadingHistory, setLoadingHistory] = useState(false);
     const [isScraping, setIsScraping] = useState(false);
     const [lastResult, setLastResult] = useState(null);
-    const [error, setError] = useState(null);
+    const [manualError, setManualError] = useState(null);
 
-    // Fetch riwayat saat komponen dimuat
+    // 2. State untuk Pengaturan & Jadwal Otomatis (GET & PUT /admin/scrape/settings)
+    const [settings, setSettings] = useState({
+        mode: "manual",
+        cron: "0 */6 * * *",
+        timezone: "Asia/Jakarta",
+        tahun: new Date().getFullYear(),
+        tender: true,
+        nontender: true,
+        detail: true,
+        limit: 50,
+        filter_wilayah: "",
+        // Info read-only dari response GET
+        updated_at: null,
+        updated_by: null,
+        next_run_at: null,
+        scheduler_running: false,
+    });
+    const [loadingSettings, setLoadingSettings] = useState(false);
+    const [savingSettings, setSavingSettings] = useState(false);
+    const [settingsSuccess, setSettingsSuccess] = useState(null);
+    const [settingsError, setSettingsError] = useState(null);
+
+    // 3. State untuk Riwayat Scraping
+    const [history, setHistory] = useState([]);
+    const [loadingHistory, setLoadingHistory] = useState(false);
+
+    // Fetch riwayat dan pengaturan saat komponen dimuat
     useEffect(() => {
         fetchHistory();
+        fetchSettings();
     }, []);
 
     const fetchHistory = async () => {
         setLoadingHistory(true);
         try {
-            const response = await scrapeService.getHistory(20); // Ambil 20 data terakhir
+            const response = await scrapeService.getHistory(20);
             setHistory(response.data || []);
         } catch (err) {
             console.error("Gagal mengambil riwayat:", err);
@@ -48,11 +75,34 @@ export default function Scrape() {
         }
     };
 
-    const handleInputChange = (e) => {
+    const fetchSettings = async () => {
+        setLoadingSettings(true);
+        try {
+            const response = await scrapeService.getScrapeSettings();
+            if (response.data) {
+                setSettings((prev) => ({
+                    ...prev,
+                    ...response.data,
+                    // Pastikan tahun & limit tidak 0 jika default dari API bernilai 0
+                    tahun: response.data.tahun || new Date().getFullYear(),
+                    limit: response.data.limit || 50,
+                    cron: response.data.cron || "0 */6 * * *",
+                    timezone: response.data.timezone || "Asia/Jakarta",
+                }));
+            }
+        } catch (err) {
+            console.error("Gagal mengambil pengaturan scrape:", err);
+        } finally {
+            setLoadingSettings(false);
+        }
+    };
+
+    // Handler Form Manual
+    const handleManualChange = (e) => {
         const { name, value, type, checked } = e.target;
         setFormData({
             ...formData,
-            [name]: type === "checkbox" ? checked : value
+            [name]: type === "checkbox" ? checked : type === "number" ? Number(value) : value
         });
     };
 
@@ -60,109 +110,313 @@ export default function Scrape() {
         e.preventDefault();
         setIsScraping(true);
         setLastResult(null);
-        setError(null);
+        setManualError(null);
 
         try {
             const response = await scrapeService.startScrape(formData);
             if (response.status === 200) {
                 setLastResult(response.data);
-                fetchHistory(); // Refresh tabel riwayat setelah sukses
+                fetchHistory();
             }
         } catch (err) {
             console.error(err);
-            setError(err.response?.data?.error || "Terjadi kesalahan saat memulai scraping.");
+            setManualError(err.response?.data?.error || err.response?.data?.detail || "Terjadi kesalahan saat memulai scraping.");
         } finally {
             setIsScraping(false);
         }
     };
 
+    // Handler Form Settings
+    const handleSettingsChange = (e) => {
+        const { name, value, type, checked } = e.target;
+        setSettings((prev) => ({
+            ...prev,
+            [name]: type === "checkbox" ? checked : type === "number" ? Number(value) : value
+        }));
+    };
+
+    const handleSaveSettings = async (e) => {
+        e.preventDefault();
+        setSavingSettings(true);
+        setSettingsSuccess(null);
+        setSettingsError(null);
+
+        // Siapkan payload persis sesuai spesifikasi PUT /admin/scrape/settings
+        const payload = {
+            mode: settings.mode,
+            cron: settings.cron,
+            timezone: settings.timezone,
+            tahun: Number(settings.tahun),
+            tender: Boolean(settings.tender),
+            nontender: Boolean(settings.nontender),
+            detail: Boolean(settings.detail),
+            limit: Number(settings.limit),
+            filter_wilayah: settings.filter_wilayah || "",
+        };
+
+        try {
+            const response = await scrapeService.updateScrapeSettings(payload);
+            if (response.status === 200) {
+                // Perbarui state dengan response terbaru (termasuk next_run_at & scheduler_running)
+                setSettings((prev) => ({ ...prev, ...response.data }));
+                setSettingsSuccess("Pengaturan dan jadwal scraping berhasil diterapkan.");
+            }
+        } catch (err) {
+            console.error(err);
+            setSettingsError(err.response?.data?.detail || err.response?.data?.error || "Gagal menyimpan pengaturan scraping.");
+        } finally {
+            setSavingSettings(false);
+        }
+    };
+
     return (
         <>
-            <SiteHeader breadcrumbs={[{ label: "Admin" }, { label: "Manual Scraping" }]} />
+            <SiteHeader breadcrumbs={[{ label: "Admin" }, { label: "Scraping & Jadwal" }]} />
             
             <div className="px-3 py-2.5 min-h-screen">
+                {/* Banner Status Scheduler */}
+                <div className="mb-4 bg-white rounded-lg px-5 py-3 shadow-sm border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                        <span className={`h-2.5 w-2.5 rounded-full ${settings.scheduler_running ? "bg-emerald-500 animate-pulse" : "bg-gray-400"}`} />
+                        <div>
+                            <p className="text-sm font-semibold">
+                                Status Scheduler:{" "}
+                                <span className={settings.scheduler_running ? "text-emerald-600" : "text-gray-600"}>
+                                    {settings.scheduler_running ? "Aktif (Auto)" : "Nonaktif (Manual)"}
+                                </span>
+                            </p>
+                            {settings.updated_by && (
+                                <p className="text-xs text-gray-500">
+                                    Terakhir diubah oleh <span className="font-medium">{settings.updated_by}</span>
+                                    {settings.updated_at ? ` pada ${new Date(settings.updated_at).toLocaleString("id-ID")}` : ""}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    {settings.scheduler_running && settings.next_run_at && (
+                        <div className="flex items-center gap-1.5 text-xs bg-blue-50 text-blue-700 px-3 py-1.5 rounded-md border border-blue-100">
+                            <Clock size={14} />
+                            <span>Jadwal berikutnya: <strong>{new Date(settings.next_run_at).toLocaleString("id-ID")}</strong></span>
+                        </div>
+                    )}
+                </div>
+
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     
-                    {/* Kolom Kiri: Form Scraping */}
+                    {/* Kolom Kiri: Tab Manual & Pengaturan Jadwal */}
                     <div className="lg:col-span-1 bg-white rounded-lg p-5 shadow-sm h-fit">
-                        <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-                            <Play size={18} className="text-blue-600" />
-                            Konfigurasi Scraping
-                        </h2>
+                        {/* Tab Switcher */}
+                        <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-md mb-5">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("manual")}
+                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${
+                                    activeTab === "manual" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
+                                }`}
+                            >
+                                <Play size={14} /> Eksekusi Manual
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("settings")}
+                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${
+                                    activeTab === "settings" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
+                                }`}
+                            >
+                                <Settings size={14} /> Pengaturan Auto
+                            </button>
+                        </div>
 
-                        <form onSubmit={handleStartScrape} className="flex flex-col gap-4">
-                            <Field>
-                                <FieldLabel htmlFor="tahun">Tahun Anggaran</FieldLabel>
-                                <Input 
-                                    id="tahun" name="tahun" type="number" 
-                                    value={formData.tahun} onChange={handleInputChange} required 
-                                />
-                            </Field>
-
-                            <Field>
-                                <FieldLabel htmlFor="limit">Limit (Maksimal data)</FieldLabel>
-                                <Input 
-                                    id="limit" name="limit" type="number" 
-                                    value={formData.limit} onChange={handleInputChange} required 
-                                />
-                            </Field>
-
-                            <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
-                                <span className="text-sm font-medium">Opsi Target</span>
-                                
-                                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                    <input 
-                                        type="checkbox" name="tender" className="w-4 h-4 rounded border-gray-300"
-                                        checked={formData.tender} onChange={handleInputChange} 
+                        {/* TAB 1: EKSEKUSI MANUAL */}
+                        {activeTab === "manual" && (
+                            <form onSubmit={handleStartScrape} className="flex flex-col gap-4">
+                                <Field>
+                                    <FieldLabel htmlFor="tahun">Tahun Anggaran</FieldLabel>
+                                    <Input 
+                                        id="tahun" name="tahun" type="number" 
+                                        value={formData.tahun} onChange={handleManualChange} required 
                                     />
-                                    Scrape Tender
-                                </label>
-                                
-                                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                    <input 
-                                        type="checkbox" name="nontender" className="w-4 h-4 rounded border-gray-300"
-                                        checked={formData.nontender} onChange={handleInputChange} 
+                                </Field>
+
+                                <Field>
+                                    <FieldLabel htmlFor="limit">Limit (Maksimal data)</FieldLabel>
+                                    <Input 
+                                        id="limit" name="limit" type="number" min="1"
+                                        value={formData.limit} onChange={handleManualChange} required 
                                     />
-                                    Scrape Non-Tender
-                                </label>
+                                </Field>
 
-                                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                    <input 
-                                        type="checkbox" name="detail" className="w-4 h-4 rounded border-gray-300"
-                                        checked={formData.detail} onChange={handleInputChange} 
-                                    />
-                                    Ambil Detail Pemenang
-                                </label>
-                            </div>
-
-                            <Button type="submit" disabled={isScraping} className="mt-2 flex gap-2">
-                                {isScraping ? (
-                                    <><RefreshCw size={16} className="animate-spin" /> Memproses...</>
-                                ) : (
-                                    <><Play size={16} /> Mulai Scraping</>
-                                )}
-                            </Button>
-                        </form>
-
-                        {/* Alert Hasil Scraping Terbaru */}
-                        {lastResult && (
-                            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-md text-sm">
-                                <div className="flex items-center gap-2 text-green-700 font-bold mb-1">
-                                    <CheckCircle2 size={16} /> Scraping Selesai
+                                <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
+                                    <span className="text-sm font-medium">Opsi Target</span>
+                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input 
+                                            type="checkbox" name="tender" className="w-4 h-4 rounded border-gray-300"
+                                            checked={formData.tender} onChange={handleManualChange} 
+                                        />
+                                        Scrape Tender
+                                    </label>
+                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input 
+                                            type="checkbox" name="nontender" className="w-4 h-4 rounded border-gray-300"
+                                            checked={formData.nontender} onChange={handleManualChange} 
+                                        />
+                                        Scrape Non-Tender
+                                    </label>
+                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input 
+                                            type="checkbox" name="detail" className="w-4 h-4 rounded border-gray-300"
+                                            checked={formData.detail} onChange={handleManualChange} 
+                                        />
+                                        Ambil Detail Pemenang
+                                    </label>
                                 </div>
-                                <ul className="list-disc list-inside text-green-800">
-                                    <li>Ditemukan: {lastResult.records_found} data</li>
-                                    <li>Data Baru: {lastResult.records_new} data</li>
-                                    <li>Diperbarui: {lastResult.records_updated} data</li>
-                                </ul>
-                            </div>
+
+                                <Button type="submit" disabled={isScraping} className="mt-1 flex gap-2">
+                                    {isScraping ? (
+                                        <><RefreshCw size={16} className="animate-spin" /> Memproses...</>
+                                    ) : (
+                                        <><Play size={16} /> Mulai Scraping</>
+                                    )}
+                                </Button>
+
+                                {lastResult && (
+                                    <div className="p-3 bg-green-50 border border-green-200 rounded-md text-sm">
+                                        <div className="flex items-center gap-2 text-green-700 font-bold mb-1">
+                                            <CheckCircle2 size={16} /> Scraping Selesai
+                                        </div>
+                                        <ul className="list-disc list-inside text-green-800">
+                                            <li>Ditemukan: {lastResult.records_found} data</li>
+                                            <li>Data Baru: {lastResult.records_new} data</li>
+                                            <li>Diperbarui: {lastResult.records_updated} data</li>
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {manualError && (
+                                    <div className="p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700 flex items-start gap-2">
+                                        <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                                        <span>{manualError}</span>
+                                    </div>
+                                )}
+                            </form>
                         )}
 
-                        {error && (
-                            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700 flex items-start gap-2">
-                                <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                                <span>{error}</span>
-                            </div>
+                        {/* TAB 2: PENGATURAN & SCHEDULER (GET / PUT /admin/scrape/settings) */}
+                        {activeTab === "settings" && (
+                            <form onSubmit={handleSaveSettings} className="flex flex-col gap-3.5">
+                                {loadingSettings ? (
+                                    <p className="text-sm text-gray-500 text-center py-6">Memuat pengaturan...</p>
+                                ) : (
+                                    <>
+                                        <Field>
+                                            <FieldLabel htmlFor="mode">Mode Scraping</FieldLabel>
+                                            <NativeSelect id="mode" name="mode" value={settings.mode} onChange={handleSettingsChange}>
+                                                <NativeSelectOption value="manual">Manual (Scheduler Mati)</NativeSelectOption>
+                                                <NativeSelectOption value="auto">Auto (Berkala via Cron)</NativeSelectOption>
+                                            </NativeSelect>
+                                        </Field>
+
+                                        {/* Tampilkan input Cron & Timezone saat mode Auto */}
+                                        {settings.mode === "auto" && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-blue-50/50 border border-blue-100 rounded-md">
+                                                <Field>
+                                                    <FieldLabel htmlFor="cron">Jadwal Cron</FieldLabel>
+                                                    <Input 
+                                                        id="cron" name="cron" type="text" placeholder="0 */6 * * *"
+                                                        value={settings.cron} onChange={handleSettingsChange} required 
+                                                    />
+                                                    <span className="text-[11px] text-gray-500">Contoh: <code>0 */6 * * *</code> (per 6 jam)</span>
+                                                </Field>
+
+                                                <Field>
+                                                    <FieldLabel htmlFor="timezone">Timezone</FieldLabel>
+                                                    <NativeSelect id="timezone" name="timezone" value={settings.timezone} onChange={handleSettingsChange}>
+                                                        <NativeSelectOption value="Asia/Jakarta">Asia/Jakarta (WIB)</NativeSelectOption>
+                                                        <NativeSelectOption value="Asia/Makassar">Asia/Makassar (WITA)</NativeSelectOption>
+                                                        <NativeSelectOption value="Asia/Jayapura">Asia/Jayapura (WIT)</NativeSelectOption>
+                                                        <NativeSelectOption value="UTC">UTC</NativeSelectOption>
+                                                    </NativeSelect>
+                                                </Field>
+                                            </div>
+                                        )}
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <Field>
+                                                <FieldLabel htmlFor="set-tahun">Tahun Default</FieldLabel>
+                                                <Input 
+                                                    id="set-tahun" name="tahun" type="number"
+                                                    value={settings.tahun} onChange={handleSettingsChange} required 
+                                                />
+                                            </Field>
+
+                                            <Field>
+                                                <FieldLabel htmlFor="set-limit">Limit Default</FieldLabel>
+                                                <Input 
+                                                    id="set-limit" name="limit" type="number" min="1"
+                                                    value={settings.limit} onChange={handleSettingsChange} required 
+                                                />
+                                            </Field>
+                                        </div>
+
+                                        <Field>
+                                            <FieldLabel htmlFor="filter_wilayah">Filter Wilayah (Opsional)</FieldLabel>
+                                            <Input 
+                                                id="filter_wilayah" name="filter_wilayah" type="text"
+                                                placeholder="Contoh: Yogyakarta / Jawa Tengah"
+                                                value={settings.filter_wilayah} onChange={handleSettingsChange} 
+                                            />
+                                        </Field>
+
+                                        <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
+                                            <span className="text-sm font-medium">Target Default</span>
+                                            <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                                <input 
+                                                    type="checkbox" name="tender" className="w-4 h-4 rounded border-gray-300"
+                                                    checked={settings.tender} onChange={handleSettingsChange} 
+                                                />
+                                                Tender
+                                            </label>
+                                            <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                                <input 
+                                                    type="checkbox" name="nontender" className="w-4 h-4 rounded border-gray-300"
+                                                    checked={settings.nontender} onChange={handleSettingsChange} 
+                                                />
+                                                Non-Tender
+                                            </label>
+                                            <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                                <input 
+                                                    type="checkbox" name="detail" className="w-4 h-4 rounded border-gray-300"
+                                                    checked={settings.detail} onChange={handleSettingsChange} 
+                                                />
+                                                Detail Pemenang
+                                            </label>
+                                        </div>
+
+                                        <Button type="submit" disabled={savingSettings} className="mt-1 flex gap-2">
+                                            {savingSettings ? (
+                                                <><RefreshCw size={16} className="animate-spin" /> Menyimpan...</>
+                                            ) : (
+                                                <><Save size={16} /> Terapkan Pengaturan</>
+                                            )}
+                                        </Button>
+
+                                        {settingsSuccess && (
+                                            <div className="p-3 bg-green-50 border border-green-200 rounded-md text-xs text-green-700 flex items-start gap-2">
+                                                <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
+                                                <span>{settingsSuccess}</span>
+                                            </div>
+                                        )}
+
+                                        {settingsError && (
+                                            <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-700 flex items-start gap-2">
+                                                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                                                <span>{settingsError}</span>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </form>
                         )}
                     </div>
 
