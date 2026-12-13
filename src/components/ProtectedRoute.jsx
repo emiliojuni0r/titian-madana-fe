@@ -1,18 +1,28 @@
-import { useAuthStore } from "@/stores/auth";
-import { Navigate, Outlet } from "react-router";
 
+import { useEffect } from 'react'
+import { Navigate, Outlet } from 'react-router'
+import { useAuthStore } from '@/stores/auth'
 
 const ProtectedRoute = () => {
-    // Gunakan hook Zustand di dalam komponen
-    const isAuthenticated = useAuthStore((state) => state.isAuthenticated());
+    const isAuthenticated = useAuthStore(
+        (state) => state.isAuthenticated()
+    )
 
-    // Jika belum login, tendang ke halaman login
+    const clearAuth = useAuthStore(
+        (state) => state.clearAuth
+    )
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            clearAuth()
+        }
+    }, [isAuthenticated, clearAuth])
+
     if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/login" replace />
     }
 
-    // Jika sudah login, render halaman / child routes yang dituju (menggunakan Outlet)
-    return <Outlet />;
-};
+    return <Outlet />
+}
 
-export default ProtectedRoute;
+export default ProtectedRoute

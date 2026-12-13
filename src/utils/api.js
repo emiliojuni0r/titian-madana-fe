@@ -1,6 +1,5 @@
 
 import axios from 'axios'
-import { jwtDecode } from 'jwt-decode'
 import { useAuthStore } from '../stores/auth'
 import { router } from '../router'
 
@@ -24,43 +23,23 @@ const api = axios.create({
     }
 })
 
-// Cek apakah JWT expired
-const isTokenExpired = (token) => {
-    try {
-        const decoded = jwtDecode(token)
-
-        if (!decoded.exp) return true
-
-        return decoded.exp * 1000 <= Date.now()
-    } catch {
-        return true
-    }
-}
-
 // Logout handler
-let isRedirecting = false
-
 const logout = () => {
-    if (isRedirecting) return
-
-    isRedirecting = true
-
     useAuthStore.getState().clearAuth()
 
-    router.navigate('/login')
+    if (router.state.location.pathname !== '/login') {
+        router.navigate('/login')
+    }
 }
 
 // Request Interceptor
 api.interceptors.request.use(
     (config) => {
-        const token = useAuthStore.getState().token
+        const auth = useAuthStore.getState()
+        const token = auth.token
 
-        if (!token) {
-            return config
-        }
-
-        // Cek expired sebelum request
-        if (isTokenExpired(token)) {
+        // Jika token tersedia, validasi sebelum request
+        if (token && !auth.isTokenValid()) {
             logout()
 
             return Promise.reject(
@@ -68,8 +47,10 @@ api.interceptors.request.use(
             )
         }
 
-        // Sisipkan token
-        config.headers.Authorization = `Bearer ${token}`
+        // Sisipkan token jika tersedia
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`
+        }
 
         return config
     },
