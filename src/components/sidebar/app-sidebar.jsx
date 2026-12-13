@@ -163,7 +163,7 @@ export function AppSidebar({ ...props }) {
                     </SidebarMenu>
 
                     {/* Analitik */}
-                    <SidebarMenu>
+                    <SidebarMenu className={'hidden'}>
                         <SidebarMenuItem className={''}>
                             <SidebarMenuButton
                                 render={({ className, ...props }) => (
@@ -184,7 +184,7 @@ export function AppSidebar({ ...props }) {
                     </SidebarMenu>
 
                     {/* Arsip */}
-                    <SidebarMenu>
+                    <SidebarMenu className={'hidden'}>
                         <SidebarMenuItem className={''}>
                             <SidebarMenuButton render={<a href={'/dashboard'} />}>
                                 <LayoutDashboard />
