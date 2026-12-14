@@ -123,7 +123,7 @@ export function AppSidebar({ ...props }) {
 
                     {/* Arsip */}
                     <SidebarMenu>
-                        <SidebarMenuItem className={''}>
+                        <SidebarMenuItem className={'hidden'}>
                             <SidebarMenuButton
                                 render={({ className, ...props }) => (
                                     <NavLink
