@@ -359,14 +359,14 @@ export default function Scrape() {
                                             </Field>
                                         </div>
 
-                                        <Field>
+                                        {/* <Field>
                                             <FieldLabel htmlFor="filter_wilayah">Filter Wilayah (Opsional)</FieldLabel>
                                             <Input 
                                                 id="filter_wilayah" name="filter_wilayah" type="text"
-                                                placeholder="Contoh: Yogyakarta / Jawa Tengah"
+                                                placeholder=""
                                                 value={settings.filter_wilayah} onChange={handleSettingsChange} 
                                             />
-                                        </Field>
+                                        </Field> */}
 
                                         <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
                                             <span className="text-sm font-medium">Target Default</span>
