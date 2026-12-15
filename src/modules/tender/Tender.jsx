@@ -34,6 +34,14 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { formatRupiah } from "@/lib/rupiah";
 import tenderService from "./tenderService"; // <-- Sesuaikan path import API service-mu
 import { Spinner } from "@/components/ui/spinner";
+import {
+    Popover,
+    PopoverContent,
+    PopoverDescription,
+    PopoverHeader,
+    PopoverTitle,
+    PopoverTrigger,
+} from "@/components/ui/popover"
 
 export default function Tender() {
     // 1. Inisialisasi Search Params dari URL
@@ -162,7 +170,8 @@ export default function Tender() {
                                 <Download /> Export CSV
                             </Button>
                         </div>
-                        <div className="flex flex-col-reverse md:flex-row gap-2 mt-2 md:mt-0">
+                        {/* Search and export CSV displayed in mobile */}
+                        <div className="md:hidden flex flex-col-reverse md:flex-row gap-2 mt-2 md:mt-0">
                             {/* Input Search */}
                             <Field className={'md:ml-auto md:w-1/4'}>
                                 <InputGroup>
@@ -183,80 +192,106 @@ export default function Tender() {
                         </div>
                     </div>
 
-                    {/* Filter */}
-                    <div className="flex flex-col md:flex-row gap-x-4 md:items-center px-2 py-1.5 md:px-4 md:py-3 rounded-lg bg-white mt-2 md:mt-4">
-                        <span>Filter :</span>
-                        <div className="flex flex-col md:flex-row gap-x-4 gap-y-1 md:w-[30%]">
-                            <Field>
-                                <NativeSelect
-                                    value={jenis_pengadaan}
-                                    onChange={(e) => updateURLParams("jenis_pengadaan", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">Semua Kategori</NativeSelectOption>
-                                    <NativeSelectOption value="Jasa Lainnya">Jasa Lainnya</NativeSelectOption>
-                                    <NativeSelectOption value="Pengadaan Barang">Pengadaan Barang</NativeSelectOption>
-                                    <NativeSelectOption value="Pekerjaan Konstruksi">Pekerjaan Konstruksi</NativeSelectOption>
-                                    <NativeSelectOption value="Jasa Konsultansi">Jasa Konsultansi</NativeSelectOption>
-                                </NativeSelect>
+                    {/* Filter and search+export (but only for tablet and desktop) */}
+                    <div className="flex justify-between flex-row gap-x-4 md:items-center px-2 py-1.5 md:px-4 md:py-3 rounded-lg bg-white mt-2 md:mt-4">
+                        <Popover>
+                            <PopoverTrigger render={<Button variant="outline">Filter</Button>} />
+                            <PopoverContent className={'w-[60vw] md:w-[25vw] ml-[5vw] md:ml-[15vw]'}>
+                                Filter :
+                                <div className="flex flex-col gap-y-1.5 w-full">
+                                    <Field>
+                                        <NativeSelect
+                                            value={jenis_pengadaan}
+                                            onChange={(e) => updateURLParams("jenis_pengadaan", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">Semua Kategori</NativeSelectOption>
+                                            <NativeSelectOption value="Jasa Lainnya">Jasa Lainnya</NativeSelectOption>
+                                            <NativeSelectOption value="Pengadaan Barang">Pengadaan Barang</NativeSelectOption>
+                                            <NativeSelectOption value="Pekerjaan Konstruksi">Pekerjaan Konstruksi</NativeSelectOption>
+                                            <NativeSelectOption value="Jasa Konsultansi">Jasa Konsultansi</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                    <Field>
+                                        <NativeSelect
+                                            value={statusVal}
+                                            onChange={(e) => updateURLParams("status", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">Semua Status</NativeSelectOption>
+                                            <NativeSelectOption value="Upload Dokumen Penawaran">Upload Dokumen</NativeSelectOption>
+                                            <NativeSelectOption value="Penandatanganan Kontrak">Penandatanganan Kontrak</NativeSelectOption>
+                                            <NativeSelectOption value="Selesai">Selesai</NativeSelectOption>
+                                            <NativeSelectOption value="Evaluasi Penawaran">Evaluasi Penawaran</NativeSelectOption>
+                                            <NativeSelectOption value="Tidak Ada Jadwal">Tidak Ada Jadwal</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                    <Field>
+                                        <NativeSelect
+                                            value={jenis_paket}
+                                            onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">Semua Jenis Paket</NativeSelectOption>
+                                            <NativeSelectOption value="tender">tender</NativeSelectOption>
+                                            <NativeSelectOption value="nontender">nontender</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                    <Field>
+                                        <NativeSelect
+                                            value={tahun}
+                                            onChange={(e) => updateURLParams("tahun", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">tahun</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear}>{currentYear}</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear - 1}>{currentYear - 1}</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear - 2}>{currentYear - 2}</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear - 3}>{currentYear - 3}</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear - 4}>{currentYear - 4}</NativeSelectOption>
+                                            <NativeSelectOption value={currentYear - 5}>{currentYear - 5}</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                    <Field>
+                                        <NativeSelect
+                                        // value={jenis_paket}
+                                        // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">Wilayah</NativeSelectOption>
+                                            <NativeSelectOption value="tender">Jawa Tengah</NativeSelectOption>
+                                            <NativeSelectOption value="nontender">Jawa Barat</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                    <Field>
+                                        <NativeSelect
+                                        // value={jenis_paket}
+                                        // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
+                                        >
+                                            <NativeSelectOption value="">Instansi</NativeSelectOption>
+                                            <NativeSelectOption value="tender">opsi 1</NativeSelectOption>
+                                            <NativeSelectOption value="nontender">opsi2</NativeSelectOption>
+                                        </NativeSelect>
+                                    </Field>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+
+                        <div className="hidden md:flex flex-col-reverse md:flex-row gap-2 mt-2 md:mt-0">
+                            {/* Input Search */}
+                            <Field className={'md:ml-auto md:w-[400px]'}>
+                                <InputGroup>
+                                    <InputGroupAddon align="inline-start">
+                                        <Search className="cursor-pointer" onClick={() => updateURLParams("q", searchInput)} />
+                                    </InputGroupAddon>
+                                    <InputGroupInput
+                                        placeholder="Cari judul tender..."
+                                        value={searchInput}
+                                        onChange={(e) => setSearchInput(e.target.value)}
+                                        onKeyDown={handleSearchKeyDown} // Trigger search saat Enter
+                                    />
+                                </InputGroup>
                             </Field>
-                            <Field>
-                                <NativeSelect
-                                    value={statusVal}
-                                    onChange={(e) => updateURLParams("status", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">Semua Status</NativeSelectOption>
-                                    <NativeSelectOption value="Upload Dokumen Penawaran">Upload Dokumen</NativeSelectOption>
-                                    <NativeSelectOption value="Penandatanganan Kontrak">Penandatanganan Kontrak</NativeSelectOption>
-                                    <NativeSelectOption value="Selesai">Selesai</NativeSelectOption>
-                                    <NativeSelectOption value="Evaluasi Penawaran">Evaluasi Penawaran</NativeSelectOption>
-                                    <NativeSelectOption value="Tidak Ada Jadwal">Tidak Ada Jadwal</NativeSelectOption>
-                                </NativeSelect>
-                            </Field>
-                            <Field>
-                                <NativeSelect
-                                    value={jenis_paket}
-                                    onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">Semua Jenis Paket</NativeSelectOption>
-                                    <NativeSelectOption value="tender">tender</NativeSelectOption>
-                                    <NativeSelectOption value="nontender">nontender</NativeSelectOption>
-                                </NativeSelect>
-                            </Field>
-                            <Field>
-                                <NativeSelect
-                                    value={tahun}
-                                    onChange={(e) => updateURLParams("tahun", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">tahun</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear}>{currentYear}</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear - 1}>{currentYear - 1}</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear - 2}>{currentYear - 2}</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear - 3}>{currentYear - 3}</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear - 4}>{currentYear - 4}</NativeSelectOption>
-                                    <NativeSelectOption value={currentYear - 5}>{currentYear - 5}</NativeSelectOption>
-                                </NativeSelect>
-                            </Field>
-                            <Field>
-                                <NativeSelect
-                                // value={jenis_paket}
-                                // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">Wilayah</NativeSelectOption>
-                                    <NativeSelectOption value="tender">Jawa Tengah</NativeSelectOption>
-                                    <NativeSelectOption value="nontender">Jawa Barat</NativeSelectOption>
-                                </NativeSelect>
-                            </Field>
-                            <Field>
-                                <NativeSelect
-                                // value={jenis_paket}
-                                // onChange={(e) => updateURLParams("jenis_paket", e.target.value)}
-                                >
-                                    <NativeSelectOption value="">Instansi</NativeSelectOption>
-                                    <NativeSelectOption value="tender">opsi 1</NativeSelectOption>
-                                    <NativeSelectOption value="nontender">opsi2</NativeSelectOption>
-                                </NativeSelect>
-                            </Field>
+                            <Button variant="outline" size="icon" className={'w-fit hidden md:flex gap-x-2 px-2 py-1 text-xs md:text-sm ml-auto md:ml-0'}>
+                                <Download /> Export CSV
+                            </Button>
                         </div>
+
                     </div>
 
                     {/* Table */}
