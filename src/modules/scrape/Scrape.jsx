@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { RefreshCw, Play, AlertCircle, CheckCircle2, Settings, Clock, Save } from "lucide-react";
 import scrapeService from "./scrapeService";
+import { DAYS_OF_WEEK, buildCronString, parseCronString } from "./cronHelper";
 
 export default function Scrape() {
     // Tab navigasi di kolom kiri: 'manual' atau 'settings'
@@ -75,26 +76,72 @@ export default function Scrape() {
         }
     };
 
+
+    // State visual untuk Cron Builder
+    const [cronConfig, setCronConfig] = useState({
+        frequency: "hourly", // 'hourly' | 'daily' | 'weekly' | 'custom'
+        intervalHours: 6,
+        hour: 0,
+        minute: 0,
+        days: ["1", "2", "3", "4", "5"],
+    });
+
+    // Update fetchSettings agar mem-parsing cron dari server ke UI
     const fetchSettings = async () => {
         setLoadingSettings(true);
         try {
             const response = await scrapeService.getScrapeSettings();
             if (response.data) {
+                const loadedCron = response.data.cron || "0 */6 * * *";
                 setSettings((prev) => ({
                     ...prev,
                     ...response.data,
-                    // Pastikan tahun & limit tidak 0 jika default dari API bernilai 0
                     tahun: response.data.tahun || new Date().getFullYear(),
                     limit: response.data.limit || 50,
-                    cron: response.data.cron || "0 */6 * * *",
+                    cron: loadedCron,
                     timezone: response.data.timezone || "Asia/Jakarta",
                 }));
+
+                // Sinkronkan UI Cron Builder dengan data dari API
+                const parsed = parseCronString(loadedCron);
+                setCronConfig({
+                    frequency: parsed.isCustom ? "custom" : parsed.frequency,
+                    intervalHours: parsed.intervalHours,
+                    hour: parsed.hour,
+                    minute: parsed.minute,
+                    days: parsed.days,
+                });
             }
         } catch (err) {
             console.error("Gagal mengambil pengaturan scrape:", err);
         } finally {
             setLoadingSettings(false);
         }
+    };
+
+    // Handler perubahan pada Visual Cron Builder
+    const updateCronBuilder = (updates) => {
+        const nextConfig = { ...cronConfig, ...updates };
+        setCronConfig(nextConfig);
+
+        // Jika bukan mode custom manual, rakit string cron otomatis
+        if (nextConfig.frequency !== "custom") {
+            const generatedCron = buildCronString(nextConfig);
+            setSettings((prev) => ({ ...prev, cron: generatedCron }));
+        }
+    };
+
+    // Toggle pilihan hari (Senin - Minggu)
+    const toggleDay = (dayValue) => {
+        const exists = cronConfig.days.includes(dayValue);
+        // Cegah uncheck semua hari (minimal 1 hari terpilih)
+        if (exists && cronConfig.days.length === 1) return;
+
+        const nextDays = exists
+            ? cronConfig.days.filter((d) => d !== dayValue)
+            : [...cronConfig.days, dayValue];
+
+        updateCronBuilder({ days: nextDays });
     };
 
     // Handler Form Manual
@@ -172,17 +219,17 @@ export default function Scrape() {
     return (
         <>
             <SiteHeader breadcrumbs={[{ label: "Admin" }, { label: "Scraping & Jadwal" }]} />
-            
+
             <div className="px-3 py-2.5 min-h-screen">
                 {/* Banner Status Scheduler */}
                 <div className="mb-4 bg-white rounded-lg px-5 py-3 shadow-sm border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                        <span className={`h-2.5 w-2.5 rounded-full ${settings.scheduler_running ? "bg-emerald-500 animate-pulse" : "bg-gray-400"}`} />
+                        <span className={`h-2.5 w-2.5 rounded-full ${settings.scheduler_running && settings.next_run_at ? "bg-emerald-500 animate-pulse" : "bg-gray-400"}`} />
                         <div>
                             <p className="text-sm font-semibold">
                                 Status Scheduler:{" "}
-                                <span className={settings.scheduler_running ? "text-emerald-600" : "text-gray-600"}>
-                                    {settings.scheduler_running ? "Aktif (Auto)" : "Nonaktif (Manual)"}
+                                <span className={settings.scheduler_running && settings.next_run_at ? "text-emerald-600" : "text-gray-600"}>
+                                    {settings.scheduler_running && settings.next_run_at ? "Aktif (Auto)" : "Nonaktif (Manual)"}
                                 </span>
                             </p>
                             {settings.updated_by && (
@@ -203,7 +250,7 @@ export default function Scrape() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    
+
                     {/* Kolom Kiri: Tab Manual & Pengaturan Jadwal */}
                     <div className="lg:col-span-1 bg-white rounded-lg p-5 shadow-sm h-fit">
                         {/* Tab Switcher */}
@@ -211,18 +258,16 @@ export default function Scrape() {
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("manual")}
-                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${
-                                    activeTab === "manual" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
-                                }`}
+                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${activeTab === "manual" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
+                                    }`}
                             >
                                 <Play size={14} /> Eksekusi Manual
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("settings")}
-                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${
-                                    activeTab === "settings" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
-                                }`}
+                                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded transition-colors ${activeTab === "settings" ? "bg-white text-blue-600 shadow-xs" : "text-gray-600 hover:text-gray-900"
+                                    }`}
                             >
                                 <Settings size={14} /> Pengaturan Auto
                             </button>
@@ -233,40 +278,40 @@ export default function Scrape() {
                             <form onSubmit={handleStartScrape} className="flex flex-col gap-4">
                                 <Field>
                                     <FieldLabel htmlFor="tahun">Tahun Anggaran</FieldLabel>
-                                    <Input 
-                                        id="tahun" name="tahun" type="number" 
-                                        value={formData.tahun} onChange={handleManualChange} required 
+                                    <Input
+                                        id="tahun" name="tahun" type="number"
+                                        value={formData.tahun} onChange={handleManualChange} required
                                     />
                                 </Field>
 
                                 <Field>
                                     <FieldLabel htmlFor="limit">Limit (Maksimal data)</FieldLabel>
-                                    <Input 
+                                    <Input
                                         id="limit" name="limit" type="number" min="1"
-                                        value={formData.limit} onChange={handleManualChange} required 
+                                        value={formData.limit} onChange={handleManualChange} required
                                     />
                                 </Field>
 
                                 <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
                                     <span className="text-sm font-medium">Opsi Target</span>
                                     <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                        <input 
+                                        <input
                                             type="checkbox" name="tender" className="w-4 h-4 rounded border-gray-300"
-                                            checked={formData.tender} onChange={handleManualChange} 
+                                            checked={formData.tender} onChange={handleManualChange}
                                         />
                                         Scrape Tender
                                     </label>
                                     <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                        <input 
+                                        <input
                                             type="checkbox" name="nontender" className="w-4 h-4 rounded border-gray-300"
-                                            checked={formData.nontender} onChange={handleManualChange} 
+                                            checked={formData.nontender} onChange={handleManualChange}
                                         />
                                         Scrape Non-Tender
                                     </label>
                                     <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                        <input 
+                                        <input
                                             type="checkbox" name="detail" className="w-4 h-4 rounded border-gray-300"
-                                            checked={formData.detail} onChange={handleManualChange} 
+                                            checked={formData.detail} onChange={handleManualChange}
                                         />
                                         Ambil Detail Pemenang
                                     </label>
@@ -319,42 +364,172 @@ export default function Scrape() {
 
                                         {/* Tampilkan input Cron & Timezone saat mode Auto */}
                                         {settings.mode === "auto" && (
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-blue-50/50 border border-blue-100 rounded-md">
-                                                <Field>
-                                                    <FieldLabel htmlFor="cron">Jadwal Cron</FieldLabel>
-                                                    <Input 
-                                                        id="cron" name="cron" type="text" placeholder="0 */6 * * *"
-                                                        value={settings.cron} onChange={handleSettingsChange} required 
-                                                    />
-                                                    <span className="text-[11px] text-gray-500">Contoh: <code>0 */6 * * *</code> (per 6 jam)</span>
-                                                </Field>
+                                            <div className="flex flex-col gap-3 p-3.5 bg-blue-50/60 border border-blue-100 rounded-md">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                    {/* Pilih Frekuensi */}
+                                                    <Field>
+                                                        <FieldLabel htmlFor="cron-freq">Frekuensi Jadwal</FieldLabel>
+                                                        <NativeSelect
+                                                            id="cron-freq"
+                                                            value={cronConfig.frequency}
+                                                            onChange={(e) => updateCronBuilder({ frequency: e.target.value })}
+                                                        >
+                                                            <NativeSelectOption value="hourly">Setiap Beberapa Jam</NativeSelectOption>
+                                                            <NativeSelectOption value="daily">Setiap Hari (Jam Tertentu)</NativeSelectOption>
+                                                            <NativeSelectOption value="weekly">Hari Tertentu (Mingguan)</NativeSelectOption>
+                                                            <NativeSelectOption value="custom">Custom Cron (Manual)</NativeSelectOption>
+                                                        </NativeSelect>
+                                                    </Field>
 
-                                                <Field>
-                                                    <FieldLabel htmlFor="timezone">Timezone</FieldLabel>
-                                                    <NativeSelect id="timezone" name="timezone" value={settings.timezone} onChange={handleSettingsChange}>
-                                                        <NativeSelectOption value="Asia/Jakarta">Asia/Jakarta (WIB)</NativeSelectOption>
-                                                        <NativeSelectOption value="Asia/Makassar">Asia/Makassar (WITA)</NativeSelectOption>
-                                                        <NativeSelectOption value="Asia/Jayapura">Asia/Jayapura (WIT)</NativeSelectOption>
-                                                        <NativeSelectOption value="UTC">UTC</NativeSelectOption>
-                                                    </NativeSelect>
-                                                </Field>
+                                                    {/* Pilih Timezone */}
+                                                    <Field>
+                                                        <FieldLabel htmlFor="timezone">Timezone</FieldLabel>
+                                                        <NativeSelect id="timezone" name="timezone" value={settings.timezone} onChange={handleSettingsChange}>
+                                                            <NativeSelectOption value="Asia/Jakarta">Asia/Jakarta (WIB)</NativeSelectOption>
+                                                            <NativeSelectOption value="Asia/Makassar">Asia/Makassar (WITA)</NativeSelectOption>
+                                                            <NativeSelectOption value="Asia/Jayapura">Asia/Jayapura (WIT)</NativeSelectOption>
+                                                            <NativeSelectOption value="UTC">UTC</NativeSelectOption>
+                                                        </NativeSelect>
+                                                    </Field>
+                                                </div>
+
+                                                {/* OPSI A: Jika pilih "Setiap Beberapa Jam" */}
+                                                {cronConfig.frequency === "hourly" && (
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        <Field>
+                                                            <FieldLabel htmlFor="interval-hours">Interval Jam</FieldLabel>
+                                                            <NativeSelect
+                                                                id="interval-hours"
+                                                                value={cronConfig.intervalHours}
+                                                                onChange={(e) => updateCronBuilder({ intervalHours: Number(e.target.value) })}
+                                                            >
+                                                                <NativeSelectOption value={1}>Tiap 1 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={2}>Tiap 2 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={3}>Tiap 3 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={4}>Tiap 4 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={6}>Tiap 6 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={8}>Tiap 8 Jam</NativeSelectOption>
+                                                                <NativeSelectOption value={12}>Tiap 12 Jam</NativeSelectOption>
+                                                            </NativeSelect>
+                                                        </Field>
+
+                                                        <Field>
+                                                            <FieldLabel htmlFor="hourly-minute">Pada Menit ke-</FieldLabel>
+                                                            <NativeSelect
+                                                                id="hourly-minute"
+                                                                value={cronConfig.minute}
+                                                                onChange={(e) => updateCronBuilder({ minute: Number(e.target.value) })}
+                                                            >
+                                                                <NativeSelectOption value={0}>:00 (Tepat)</NativeSelectOption>
+                                                                <NativeSelectOption value={15}>:15</NativeSelectOption>
+                                                                <NativeSelectOption value={30}>:30</NativeSelectOption>
+                                                                <NativeSelectOption value={45}>:45</NativeSelectOption>
+                                                            </NativeSelect>
+                                                        </Field>
+                                                    </div>
+                                                )}
+
+                                                {/* OPSI B: Jika pilih "Hari Tertentu", tampilkan pill pilih hari */}
+                                                {cronConfig.frequency === "weekly" && (
+                                                    <Field>
+                                                        <FieldLabel>Pilih Hari</FieldLabel>
+                                                        <div className="flex flex-wrap gap-1.5 mt-1">
+                                                            {DAYS_OF_WEEK.map((day) => {
+                                                                const isSelected = cronConfig.days.includes(day.value);
+                                                                return (
+                                                                    <button
+                                                                        key={day.value}
+                                                                        type="button"
+                                                                        onClick={() => toggleDay(day.value)}
+                                                                        title={day.full}
+                                                                        className={`px-2.5 py-1.5 rounded text-xs font-medium border transition-colors ${isSelected
+                                                                            ? "bg-blue-600 text-white border-blue-600"
+                                                                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-100"
+                                                                            }`}
+                                                                    >
+                                                                        {day.label}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </Field>
+                                                )}
+
+                                                {/* OPSI C: Pilih Jam & Menit (Untuk Harian dan Hari Tertentu) */}
+                                                {(cronConfig.frequency === "daily" || cronConfig.frequency === "weekly") && (
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        <Field>
+                                                            <FieldLabel htmlFor="cron-hour">Jam Eksekusi</FieldLabel>
+                                                            <NativeSelect
+                                                                id="cron-hour"
+                                                                value={cronConfig.hour}
+                                                                onChange={(e) => updateCronBuilder({ hour: Number(e.target.value) })}
+                                                            >
+                                                                {Array.from({ length: 24 }, (_, i) => (
+                                                                    <NativeSelectOption key={i} value={i}>
+                                                                        {String(i).padStart(2, "0")}:00
+                                                                    </NativeSelectOption>
+                                                                ))}
+                                                            </NativeSelect>
+                                                        </Field>
+
+                                                        <Field>
+                                                            <FieldLabel htmlFor="cron-minute">Menit</FieldLabel>
+                                                            <NativeSelect
+                                                                id="cron-minute"
+                                                                value={cronConfig.minute}
+                                                                onChange={(e) => updateCronBuilder({ minute: Number(e.target.value) })}
+                                                            >
+                                                                {[0, 5, 10, 15, 20, 30, 45].map((m) => (
+                                                                    <NativeSelectOption key={m} value={m}>
+                                                                        Menit {String(m).padStart(2, "0")}
+                                                                    </NativeSelectOption>
+                                                                ))}
+                                                            </NativeSelect>
+                                                        </Field>
+                                                    </div>
+                                                )}
+
+                                                {/* OPSI D: Custom Input Manual jika admin butuh ekspresi spesifik */}
+                                                {cronConfig.frequency === "custom" && (
+                                                    <Field>
+                                                        <FieldLabel htmlFor="cron">Ekspresi Cron Manual</FieldLabel>
+                                                        <Input
+                                                            id="cron"
+                                                            name="cron"
+                                                            type="text"
+                                                            placeholder="0 */6 * * *"
+                                                            value={settings.cron}
+                                                            onChange={handleSettingsChange}
+                                                            required
+                                                        />
+                                                    </Field>
+                                                )}
+
+                                                {/* Preview hasil Cron yang akan dikirim ke backend */}
+                                                {/* <div className="flex items-center justify-between text-xs bg-white px-3 py-2 rounded border text-gray-600">
+                                                    <span>Format Cron aktif:</span>
+                                                    <code className="font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                                                        {settings.cron}
+                                                    </code>
+                                                </div> */}
                                             </div>
                                         )}
 
                                         <div className="grid grid-cols-2 gap-3">
                                             <Field>
                                                 <FieldLabel htmlFor="set-tahun">Tahun Default</FieldLabel>
-                                                <Input 
+                                                <Input
                                                     id="set-tahun" name="tahun" type="number"
-                                                    value={settings.tahun} onChange={handleSettingsChange} required 
+                                                    value={settings.tahun} onChange={handleSettingsChange} required
                                                 />
                                             </Field>
 
                                             <Field>
                                                 <FieldLabel htmlFor="set-limit">Limit Default</FieldLabel>
-                                                <Input 
+                                                <Input
                                                     id="set-limit" name="limit" type="number" min="1"
-                                                    value={settings.limit} onChange={handleSettingsChange} required 
+                                                    value={settings.limit} onChange={handleSettingsChange} required
                                                 />
                                             </Field>
                                         </div>
@@ -371,23 +546,23 @@ export default function Scrape() {
                                         <div className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-md">
                                             <span className="text-sm font-medium">Target Default</span>
                                             <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                                <input 
+                                                <input
                                                     type="checkbox" name="tender" className="w-4 h-4 rounded border-gray-300"
-                                                    checked={settings.tender} onChange={handleSettingsChange} 
+                                                    checked={settings.tender} onChange={handleSettingsChange}
                                                 />
                                                 Tender
                                             </label>
                                             <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                                <input 
+                                                <input
                                                     type="checkbox" name="nontender" className="w-4 h-4 rounded border-gray-300"
-                                                    checked={settings.nontender} onChange={handleSettingsChange} 
+                                                    checked={settings.nontender} onChange={handleSettingsChange}
                                                 />
                                                 Non-Tender
                                             </label>
                                             <label className="flex items-center gap-2 text-sm cursor-pointer">
-                                                <input 
+                                                <input
                                                     type="checkbox" name="detail" className="w-4 h-4 rounded border-gray-300"
-                                                    checked={settings.detail} onChange={handleSettingsChange} 
+                                                    checked={settings.detail} onChange={handleSettingsChange}
                                                 />
                                                 Detail Pemenang
                                             </label>
@@ -456,7 +631,7 @@ export default function Scrape() {
                                                     {item.finished_at ? new Date(item.finished_at).toLocaleString('id-ID') : '-'}
                                                 </TableCell>
                                                 <TableCell className="text-sm">
-                                                    Tahun: {item.tahun} <br/>
+                                                    Tahun: {item.tahun} <br />
                                                     <span className="text-gray-500 capitalize">{item.jenis_paket || "Semua"}</span>
                                                 </TableCell>
                                                 <TableCell>
