@@ -15,6 +15,9 @@ import {
 } from "../../data/example/projects"
 import { SiteHeader } from "@/components/sidebar/site-header"
 
+import { Columns3, List } from "lucide-react"
+
+
 const card = {
   border: "1px solid rgba(255,255,255,0.06)",
 }
@@ -333,6 +336,26 @@ export default function Monitoring() {
     }
   }
 
+
+  // to switch display between kanban and list
+  const [display, setDisplay] = useState('kanban')
+
+  const activeCols = FILTERS.find((f) => f.key === filter)?.cols ?? []
+  const visibleColumns = COLUMNS.filter((c) => activeCols.includes(c.key))
+
+  // Gabungkan lead dan project yang lolos filter menjadi satu array terurut
+  const listRows = visibleColumns.flatMap((col) => {
+    if (col.key === "Berjalan") {
+      return running.map((p) => ({ kind: "project", col, item: p }))
+    }
+    if (col.key === "Selesai") {
+      return done.map((p) => ({ kind: "project", col, item: p }))
+    }
+    return leads
+      .filter((l) => l.stage === col.key)
+      .map((l) => ({ kind: "lead", col, item: l }))
+  })
+
   return (
     <>
       <SiteHeader breadcrumbs={[
@@ -492,417 +515,686 @@ export default function Monitoring() {
         </div>
 
         {/* Filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          {FILTERS.map((f) => {
-            const active = filter === f.key
+        <div className="flex justify-between">
+          {/* filter container */}
+          <div className="flex flex-wrap items-center gap-2">
+            {FILTERS.map((f) => {
+              const active = filter === f.key
 
-            const n = f.cols.reduce(
-              (sum, k) =>
-                sum +
-                (k === "Berjalan"
-                  ? running.length
-                  : k === "Selesai"
-                    ? done.length
-                    : leads.filter((l) => l.stage === k).length),
-              0,
-            )
+              const n = f.cols.reduce(
+                (sum, k) =>
+                  sum +
+                  (k === "Berjalan"
+                    ? running.length
+                    : k === "Selesai"
+                      ? done.length
+                      : leads.filter((l) => l.stage === k).length),
+                0,
+              )
 
-            return (
-              <button
-                key={f.key}
-                onClick={() => setFilter(f.key)}
-                className="text-xs px-3 py-1.5 rounded-lg font-500 flex items-center gap-2 transition-all"
-                style={{
-                  background: active ? "#3B82F6" : "#efefef",
-                  color: active ? "#fff" : "#64748B",
-                  border: `1px solid ${active
-                    ? "#3B82F6"
-                    : "rgba(255,255,255,0.1)"
-                    }`,
-                }}
-              >
-                {f.label}
-
-                <span
+              return (
+                <button
+                  key={f.key}
+                  onClick={() => setFilter(f.key)}
+                  className="text-xs px-3 py-1.5 rounded-lg font-500 flex items-center gap-2 transition-all"
                   style={{
-                    opacity: 0.7,
-                    ...mono,
+                    background: active ? "#3B82F6" : "#efefef",
+                    color: active ? "#fff" : "#64748B",
+                    border: `1px solid ${active
+                      ? "#3B82F6"
+                      : "rgba(255,255,255,0.1)"
+                      }`,
                   }}
                 >
-                  {n}
-                </span>
-              </button>
-            )
-          })}
+                  {f.label}
+
+                  <span
+                    style={{
+                      opacity: 0.7,
+                      ...mono,
+                    }}
+                  >
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+
+          {/* button for switch display */}
+          {/* Switcher tampilan Kanban / List */}
+          <div className="inline-flex items-center p-1 rounded-lg bg-gray-100 border border-slate-200 self-start">
+            <button
+              type="button"
+              onClick={() => setDisplay("kanban")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${display === "kanban"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-500 hover:text-slate-800"
+                }`}
+            >
+              <Columns3 className="w-3.5 h-3.5" />
+              Kanban
+            </button>
+            <button
+              type="button"
+              onClick={() => setDisplay("list")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${display === "list"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-500 hover:text-slate-800"
+                }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              List
+            </button>
+          </div>
         </div>
 
         {/* Board */}
-        <div
-          className={`gap-4 pb-4 items-start ${filter === "semua"
-            ? "flex overflow-x-auto"
-            : "grid grid-cols-[repeat(auto-fill,minmax(288px,1fr))]"
-            }`}
-        >
-          {COLUMNS.filter((c) =>
-            FILTERS.find(
-              (f) => f.key === filter,
-            ).cols.includes(c.key),
-          ).map((col) => {
-            const isLead =
-              col.key !== "Berjalan" &&
-              col.key !== "Selesai"
+        {display === "kanban" && (
 
-            const leadItems = isLead
-              ? leads.filter(
-                (l) => l.stage === col.key,
-              )
-              : []
+          <div
+            className={`gap-4 pb-4 items-start ${filter === "semua"
+              ? "flex overflow-x-auto"
+              : "grid grid-cols-[repeat(auto-fill,minmax(288px,1fr))]"
+              }`}
+          >
+            {COLUMNS.filter((c) =>
+              FILTERS.find(
+                (f) => f.key === filter,
+              ).cols.includes(c.key),
+            ).map((col) => {
+              const isLead =
+                col.key !== "Berjalan" &&
+                col.key !== "Selesai"
 
-            const projItems =
-              col.key === "Berjalan"
-                ? running
-                : col.key === "Selesai"
-                  ? done
-                  : []
+              const leadItems = isLead
+                ? leads.filter(
+                  (l) => l.stage === col.key,
+                )
+                : []
 
-            const count =
-              leadItems.length + projItems.length
+              const projItems =
+                col.key === "Berjalan"
+                  ? running
+                  : col.key === "Selesai"
+                    ? done
+                    : []
 
-            const over = overCol === col.key
+              const count =
+                leadItems.length + projItems.length
 
-            return (
-              <div
-                key={col.key}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setOverCol(col.key)
-                }}
-                onDragLeave={() =>
-                  setOverCol((c) =>
-                    c === col.key ? null : c,
-                  )
-                }
-                onDrop={(e) => {
-                  e.preventDefault()
-                  drop(col.key)
-                }}
-                className={`${filter === "semua"
-                  ? "w-72 flex-shrink-0"
-                  : ""
-                  } rounded-xl p-3 space-y-3 transition-colors`}
-                style={{
-                  background: over
-                    ? "rgba(59,130,246,0.05)"
-                    : "#F8FAFC",
-                  border: `1px solid ${over
-                    ? "rgba(59,130,246,0.35)"
-                    : "#E2E8F0"
-                    }`,
-                  minHeight: 320,
-                }}
-              >
-                <div className="px-1 pt-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{
-                        background: col.color,
-                      }}
-                    />
+              const over = overCol === col.key
 
-                    <span
-                      className="text-sm font-600"
-                      style={{
-                        color: "#0F172A",
-                      }}
-                    >
-                      {col.label}
-                    </span>
+              return (
+                <div
+                  key={col.key}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setOverCol(col.key)
+                  }}
+                  onDragLeave={() =>
+                    setOverCol((c) =>
+                      c === col.key ? null : c,
+                    )
+                  }
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    drop(col.key)
+                  }}
+                  className={`${filter === "semua"
+                    ? "w-72 flex-shrink-0"
+                    : ""
+                    } rounded-xl p-3 space-y-3 transition-colors`}
+                  style={{
+                    background: over
+                      ? "rgba(59,130,246,0.05)"
+                      : "#F8FAFC",
+                    border: `1px solid ${over
+                      ? "rgba(59,130,246,0.35)"
+                      : "#E2E8F0"
+                      }`,
+                    minHeight: 320,
+                  }}
+                >
+                  <div className="px-1 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{
+                          background: col.color,
+                        }}
+                      />
 
-                    <span
-                      className="text-xs ml-auto"
+                      <span
+                        className="text-sm font-600"
+                        style={{
+                          color: "#0F172A",
+                        }}
+                      >
+                        {col.label}
+                      </span>
+
+                      <span
+                        className="text-xs ml-auto"
+                        style={{
+                          color: "#64748B",
+                          ...mono,
+                        }}
+                      >
+                        {count}
+                      </span>
+                    </div>
+
+                    <div
+                      className="text-xs mt-0.5 ml-4"
                       style={{
                         color: "#64748B",
-                        ...mono,
                       }}
                     >
-                      {count}
-                    </span>
+                      {col.hint}
+                    </div>
                   </div>
 
-                  <div
-                    className="text-xs mt-0.5 ml-4"
-                    style={{
-                      color: "#64748B",
-                    }}
-                  >
-                    {col.hint}
-                  </div>
-                </div>
-
-                {count === 0 && (
-                  <div
-                    className="text-xs text-center py-10 rounded-lg"
-                    style={{
-                      color: "#94A3B8",
-                      border:
-                        "1px dashed #CBD5E1",
-                      background: "#FFFFFF",
-                    }}
-                  >
-                    Seret kartu ke sini
-                  </div>
-                )}
-
-                {leadItems.map((l) => {
-                  const t = tenderOf(l.tenderId)
-
-                  return (
+                  {count === 0 && (
                     <div
-                      key={l.id}
-                      draggable
-                      onDragStart={() => {
-                        drag.current = {
-                          kind: "lead",
-                          id: l.id,
-                        }
-                      }}
-                      onDragEnd={() => {
-                        drag.current = null
-                        setOverCol(null)
-                      }}
-                      className="rounded-lg p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-blue-300 transition-colors"
+                      className="text-xs text-center py-10 rounded-lg"
                       style={{
-                        ...card,
+                        color: "#94A3B8",
+                        border:
+                          "1px dashed #CBD5E1",
                         background: "#FFFFFF",
-                        border: "1px solid #E2E8F0",
-                        boxShadow:
-                          "0 1px 2px rgba(15,23,42,0.04)",
                       }}
                     >
-                      <div>
+                      Seret kartu ke sini
+                    </div>
+                  )}
+
+                  {leadItems.map((l) => {
+                    const t = tenderOf(l.tenderId)
+
+                    return (
+                      <div
+                        key={l.id}
+                        draggable
+                        onDragStart={() => {
+                          drag.current = {
+                            kind: "lead",
+                            id: l.id,
+                          }
+                        }}
+                        onDragEnd={() => {
+                          drag.current = null
+                          setOverCol(null)
+                        }}
+                        className="rounded-lg p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-blue-300 transition-colors"
+                        style={{
+                          ...card,
+                          background: "#FFFFFF",
+                          border: "1px solid #E2E8F0",
+                          boxShadow:
+                            "0 1px 2px rgba(15,23,42,0.04)",
+                        }}
+                      >
+                        <div>
+                          <div
+                            className="text-sm font-600 leading-snug"
+                            style={{
+                              color: "#0F172A",
+                            }}
+                          >
+                            {t.namaPerusahaan}
+                          </div>
+
+                          <div
+                            className="text-xs mt-0.5 line-clamp-1"
+                            style={{
+                              color: "#64748B",
+                            }}
+                          >
+                            Pemenang: {t.nama}
+                          </div>
+                        </div>
+
                         <div
-                          className="text-sm font-600 leading-snug"
+                          className="text-xs"
                           style={{
-                            color: "#0F172A",
+                            color: "#475569",
+                          }}
+                        >
+                          {l.layanan}
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="text-sm font-600"
+                            style={{
+                              color: "#2563EB",
+                              ...mono,
+                            }}
+                          >
+                            {formatRupiahShort(
+                              l.nilaiPenawaran,
+                            )}
+                          </span>
+
+                          <span
+                            className="text-xs"
+                            style={{
+                              color: "#64748B",
+                            }}
+                          >
+                            {l.pic}
+                          </span>
+                        </div>
+
+                        <div
+                          className="text-xs rounded-md px-2.5 py-1.5"
+                          style={{
+                            background: "#F1F5F9",
+                            color: "#64748B",
+                          }}
+                        >
+                          {l.catatan}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-0.5">
+                          {l.stage === "Kesepakatan" ? (
+                            <button
+                              onClick={() => closeDeal(l)}
+                              className="flex-1 py-1.5 rounded-md text-xs font-600 hover:brightness-110"
+                              style={{
+                                background: "#10B981",
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              Mulai proyek, masuk monitoring
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => advance(l)}
+                              className="flex-1 py-1.5 rounded-md text-xs font-600 hover:brightness-110"
+                              style={{
+                                background: "#2563EB",
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              {l.stage === "Prospek"
+                                ? "Kirim penawaran"
+                                : l.stage === "Penawaran"
+                                  ? "Mulai negosiasi"
+                                  : "Sepakat"}
+                            </button>
+                          )}
+
+                          <button
+                            onClick={() => dropLead(l)}
+                            className="px-2.5 py-1.5 rounded-md text-xs font-500 hover:brightness-125"
+                            style={{
+                              background: "#FEF2F2",
+                              color: "#DC2626",
+                            }}
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+
+                  {projItems.map((p) => {
+                    const t = tenderOf(p.tenderId)
+                    const prog = progressOf(p)
+                    const c =
+                      HEALTH_COLORS[healthOf(p)]
+                    const next = p.milestones.find(
+                      (m) => !m.done,
+                    )
+
+                    return (
+                      <div
+                        key={p.id}
+                        draggable
+                        onDragStart={() => {
+                          drag.current = {
+                            kind: "project",
+                            id: p.id,
+                          }
+                        }}
+                        onDragEnd={() => {
+                          drag.current = null
+                          setOverCol(null)
+                        }}
+                        onClick={() => setOpenId(p.id)}
+                        className="rounded-lg p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-blue-300 transition-colors"
+                        style={{
+                          ...card,
+                          background: "#FFFFFF",
+                          border: "1px solid #E2E8F0",
+                          boxShadow:
+                            "0 1px 2px rgba(15,23,42,0.04)",
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div
+                            className="text-sm font-600 leading-snug"
+                            style={{
+                              color: "#0F172A",
+                            }}
+                          >
+                            {p.layanan}
+                          </div>
+
+                          <HealthBadge project={p} />
+                        </div>
+
+                        <div
+                          className="text-xs"
+                          style={{
+                            color: "#64748B",
                           }}
                         >
                           {t.namaPerusahaan}
                         </div>
 
-                        <div
-                          className="text-xs mt-0.5 line-clamp-1"
-                          style={{
-                            color: "#64748B",
-                          }}
-                        >
-                          Pemenang: {t.nama}
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex-1">
+                            <ProgressBar
+                              value={prog}
+                              color={c}
+                            />
+                          </div>
+
+                          <span
+                            className="text-xs"
+                            style={{
+                              color: "#64748B",
+                              ...mono,
+                            }}
+                          >
+                            {prog}%
+                          </span>
                         </div>
-                      </div>
 
-                      <div
-                        className="text-xs"
-                        style={{
-                          color: "#475569",
-                        }}
-                      >
-                        {l.layanan}
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span
-                          className="text-sm font-600"
-                          style={{
-                            color: "#2563EB",
-                            ...mono,
-                          }}
-                        >
-                          {formatRupiahShort(
-                            l.nilaiPenawaran,
-                          )}
-                        </span>
-
-                        <span
-                          className="text-xs"
+                        <div
+                          className="flex items-center justify-between text-xs"
                           style={{
                             color: "#64748B",
                           }}
                         >
-                          {l.pic}
-                        </span>
-                      </div>
+                          <span style={mono}>
+                            {formatRupiahShort(p.nilai)}
+                          </span>
 
-                      <div
-                        className="text-xs rounded-md px-2.5 py-1.5"
-                        style={{
-                          background: "#F1F5F9",
-                          color: "#64748B",
-                        }}
-                      >
-                        {l.catatan}
-                      </div>
+                          <span>
+                            {p.selesai
+                              ? `Selesai ${formatDate(
+                                p.selesai,
+                              )}`
+                              : `Target ${formatDate(
+                                p.target,
+                              )}`}
+                          </span>
+                        </div>
 
-                      <div className="flex items-center gap-2 pt-0.5">
-                        {l.stage === "Kesepakatan" ? (
-                          <button
-                            onClick={() => closeDeal(l)}
-                            className="flex-1 py-1.5 rounded-md text-xs font-600 hover:brightness-110"
+                        {next && (
+                          <div
+                            className="text-xs rounded-md px-2.5 py-1.5"
                             style={{
-                              background: "#10B981",
-                              color: "#FFFFFF",
+                              background: "#F1F5F9",
+                              color:
+                                next.due < TODAY
+                                  ? "#DC2626"
+                                  : "#64748B",
                             }}
                           >
-                            Mulai proyek, masuk monitoring
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => advance(l)}
-                            className="flex-1 py-1.5 rounded-md text-xs font-600 hover:brightness-110"
-                            style={{
-                              background: "#2563EB",
-                              color: "#FFFFFF",
-                            }}
-                          >
-                            {l.stage === "Prospek"
-                              ? "Kirim penawaran"
-                              : l.stage === "Penawaran"
-                                ? "Mulai negosiasi"
-                                : "Sepakat"}
-                          </button>
+                            Berikutnya: {next.nama}
+                          </div>
                         )}
-
-                        <button
-                          onClick={() => dropLead(l)}
-                          className="px-2.5 py-1.5 rounded-md text-xs font-500 hover:brightness-125"
-                          style={{
-                            background: "#FEF2F2",
-                            color: "#DC2626",
-                          }}
-                        >
-                          Batal
-                        </button>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
 
-                {projItems.map((p) => {
-                  const t = tenderOf(p.tenderId)
-                  const prog = progressOf(p)
-                  const c =
-                    HEALTH_COLORS[healthOf(p)]
-                  const next = p.milestones.find(
-                    (m) => !m.done,
-                  )
+              )
+            })}
+          </div>
+        )}
 
-                  return (
-                    <div
-                      key={p.id}
-                      draggable
-                      onDragStart={() => {
-                        drag.current = {
-                          kind: "project",
-                          id: p.id,
-                        }
-                      }}
-                      onDragEnd={() => {
-                        drag.current = null
-                        setOverCol(null)
-                      }}
-                      onClick={() => setOpenId(p.id)}
-                      className="rounded-lg p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing hover:border-blue-300 transition-colors"
-                      style={{
-                        ...card,
-                        background: "#FFFFFF",
-                        border: "1px solid #E2E8F0",
-                        boxShadow:
-                          "0 1px 2px rgba(15,23,42,0.04)",
-                      }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div
-                          className="text-sm font-600 leading-snug"
-                          style={{
-                            color: "#0F172A",
-                          }}
-                        >
-                          {p.layanan}
-                        </div>
 
-                        <HealthBadge project={p} />
-                      </div>
 
-                      <div
-                        className="text-xs"
-                        style={{
-                          color: "#64748B",
-                        }}
+
+        {/* tampilan jika list */}
+        {/* Tabel (Tampilan List) */}
+        {display === "list" && (
+          <div className="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[920px]">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">Tahap</th>
+                    <th className="py-3 px-4">Perusahaan &amp; Layanan</th>
+                    <th className="py-3 px-4">Nilai</th>
+                    <th className="py-3 px-4">PIC</th>
+                    <th className="py-3 px-4">Progres / Catatan</th>
+                    <th className="py-3 px-4">Tanggal</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {listRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-12 px-4 text-center text-xs text-slate-400"
                       >
-                        {t.namaPerusahaan}
-                      </div>
+                        Tidak ada data pada tahap ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    listRows.map(({ kind, col, item }) => {
+                      const t = tenderOf(item.tenderId)
 
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex-1">
-                          <ProgressBar
-                            value={prog}
-                            color={c}
-                          />
-                        </div>
+                      // --- BARIS LEAD (PIPELINE) ---
+                      if (kind === "lead") {
+                        return (
+                          <tr
+                            key={`lead-${item.id}`}
+                            className="hover:bg-slate-50/80 transition-colors"
+                          >
+                            <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border"
+                                style={{
+                                  background: `${col.color}14`,
+                                  color: col.color,
+                                  borderColor: `${col.color}33`,
+                                }}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{ background: col.color }}
+                                />
+                                {col.label}
+                              </span>
+                            </td>
 
-                        <span
-                          className="text-xs"
-                          style={{
-                            color: "#64748B",
-                            ...mono,
-                          }}
+                            <td className="py-3.5 px-4 align-top max-w-[260px]">
+                              <div className="font-semibold text-slate-900 leading-snug">
+                                {t.namaPerusahaan}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                                Pemenang: {t.nama}
+                              </div>
+                              <div className="text-xs text-slate-600 mt-1">
+                                {item.layanan}
+                              </div>
+                            </td>
+
+                            <td
+                              className="py-3.5 px-4 align-top whitespace-nowrap font-semibold text-blue-600"
+                              style={mono}
+                              title={formatRupiah(item.nilaiPenawaran)}
+                            >
+                              {formatRupiahShort(item.nilaiPenawaran)}
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top whitespace-nowrap text-xs text-slate-600">
+                              {item.pic}
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top max-w-[240px]">
+                              <span className="inline-block text-xs rounded-md px-2.5 py-1 bg-slate-100 text-slate-600">
+                                {item.catatan}
+                              </span>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top whitespace-nowrap text-xs text-slate-500">
+                              Kontak:{" "}
+                              {item.kontakTerakhir
+                                ? formatDate(item.kontakTerakhir)
+                                : "-"}
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top whitespace-nowrap text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                {item.stage === "Kesepakatan" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => closeDeal(item)}
+                                    className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-emerald-500 text-white hover:brightness-110 cursor-pointer"
+                                  >
+                                    Mulai proyek
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => advance(item)}
+                                    className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white hover:brightness-110 cursor-pointer"
+                                  >
+                                    {item.stage === "Prospek"
+                                      ? "Kirim penawaran"
+                                      : item.stage === "Penawaran"
+                                        ? "Mulai negosiasi"
+                                        : "Sepakat"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => dropLead(item)}
+                                  className="px-2.5 py-1.5 rounded-md text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      }
+
+                      // --- BARIS PROYEK (BERJALAN / SELESAI) ---
+                      const prog = progressOf(item)
+                      const c = HEALTH_COLORS[healthOf(item)]
+                      const next = item.milestones.find((m) => !m.done)
+
+                      return (
+                        <tr
+                          key={`project-${item.id}`}
+                          onClick={() => setOpenId(item.id)}
+                          className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                         >
-                          {prog}%
-                        </span>
-                      </div>
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border"
+                              style={{
+                                background: `${col.color}14`,
+                                color: col.color,
+                                borderColor: `${col.color}33`,
+                              }}
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ background: col.color }}
+                              />
+                              {col.label}
+                            </span>
+                          </td>
 
-                      <div
-                        className="flex items-center justify-between text-xs"
-                        style={{
-                          color: "#64748B",
-                        }}
-                      >
-                        <span style={mono}>
-                          {formatRupiahShort(p.nilai)}
-                        </span>
+                          <td className="py-3.5 px-4 align-top max-w-[260px]">
+                            <div className="font-semibold text-slate-900 leading-snug">
+                              {item.layanan}
+                            </div>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {t.namaPerusahaan}
+                            </div>
+                          </td>
 
-                        <span>
-                          {p.selesai
-                            ? `Selesai ${formatDate(
-                              p.selesai,
-                            )}`
-                            : `Target ${formatDate(
-                              p.target,
-                            )}`}
-                        </span>
-                      </div>
+                          <td
+                            className="py-3.5 px-4 align-top whitespace-nowrap font-semibold text-slate-800"
+                            style={mono}
+                            title={formatRupiah(item.nilai)}
+                          >
+                            {formatRupiahShort(item.nilai)}
+                          </td>
 
-                      {next && (
-                        <div
-                          className="text-xs rounded-md px-2.5 py-1.5"
-                          style={{
-                            background: "#F1F5F9",
-                            color:
-                              next.due < TODAY
-                                ? "#DC2626"
-                                : "#64748B",
-                          }}
-                        >
-                          Berikutnya: {next.nama}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap text-xs text-slate-600">
+                            {item.pic}
+                          </td>
 
-            )
-          })}
-        </div>
+                          <td className="py-3.5 px-4 align-top min-w-[210px]">
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <HealthBadge project={item} />
+                              <span
+                                className="text-xs text-slate-500 font-medium"
+                                style={mono}
+                              >
+                                {prog}%
+                              </span>
+                            </div>
+                            <ProgressBar value={prog} color={c} />
+                            {next && (
+                              <div
+                                className="text-xs mt-1.5 line-clamp-1"
+                                style={{
+                                  color:
+                                    next.due < TODAY ? "#DC2626" : "#64748B",
+                                }}
+                              >
+                                Berikutnya: {next.nama}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap text-xs text-slate-500">
+                            {item.selesai
+                              ? `Selesai ${formatDate(item.selesai)}`
+                              : `Target ${formatDate(item.target)}`}
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setOpenId(item.id)
+                              }}
+                              className="px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              Detail
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+
+
 
         {/* Drawer detail proyek */}
         {open && (
